@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>우리관리</title>
+<link rel="preconnect" href="https://script.google.com">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --bg:#f4f6fa; --card:#ffffff; --text:#1d2433; --sub:#5b6577; --brand:#524d35; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171d; --card:#1e232c; --text:#e8ecf3; --sub:#9aa4b5; } }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font-family:-apple-system, "Noto Sans KR", sans-serif; }
+  /* 앱 첫 화면(약 1초): 흰 바탕에 우리주택 CI 원래 색 그대로. 실제 로딩 화면은 앱 안에서 따로 보여줌 */
+  body.splash { background:#ffffff; }
+  .splashBox { display:none; height:100%; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  body.splash .splashBox { display:flex; }
+  body.splash .wrap { display:none; }
+  .splashBox .ci { width:72%; max-width:300px; height:auto; animation:fadein .5s ease-out; }
+  .splashBox .credit { position:fixed; right:18px; bottom:calc(18px + env(safe-area-inset-bottom, 0px)); font-size:14px; color:#8f98aa; letter-spacing:.3px; }
+  @keyframes fadein { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+  .spinner { margin-top:40px; width:24px; height:24px; border-radius:50%; border:3px solid #dfe6f2; border-top-color:#524d35; animation:spin .9s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  /* 브라우저로 열었을 때(설치 전) 안내 화면 */
+  .wrap { max-width:420px; margin:0 auto; padding:32px 16px; text-align:center; }
+  .wrap img { width:96px; height:96px; border-radius:22px; }
+  h1 { font-size:22px; margin:16px 0 6px; }
+  p { color:var(--sub); font-size:14px; line-height:1.6; margin:6px 0; }
+  .card { background:var(--card); border-radius:12px; padding:14px 16px; margin-top:20px; text-align:left; font-size:14px; line-height:1.7; }
+  #appFrame { position:fixed; inset:0; width:100%; height:100%; border:0; display:none; background:#fff; }
+  #fallback { position:fixed; left:16px; right:16px; bottom:16px; display:none; background:var(--card); color:var(--text); border-radius:12px;
+              padding:12px 14px; box-shadow:0 4px 16px rgba(0,0,0,.2); font-size:13px; line-height:1.6; }
+  #fallback a { color:var(--brand); font-weight:700; }
+</style>
+</head>
+<body>
+<div class="splashBox" id="splash">
+  <img class="ci" src="ci.png" alt="우리주택관리">
+  <div class="credit">made by 쏭</div>
+</div>
+<div class="wrap" id="landing">
+  <img src="icon-192.png" alt="">
+  <h1>우리주택관리</h1>
+  <p>아직 앱으로 설치되지 않았습니다.</p>
+  <div class="card">
+    <b>앱으로 설치하기</b><br>
+    · 삼성 인터넷: 주소창 오른쪽의 <b>설치 아이콘(⬇)</b> → 추가<br>
+    · 크롬(휴대폰): 오른쪽 위 ⋮ → <b>앱 설치</b><br>
+    · 크롬(컴퓨터): 주소창 오른쪽 끝의 <b>설치 아이콘</b> → 설치<br>
+    설치한 아이콘으로 열면 브라우저 탭이 아니라 앱 창으로 열립니다.<br>
+    처음 열 때는 <b>회사 구글 계정</b>으로 로그인하세요.
+  </div>
+</div>
+<iframe id="appFrame" title="우리관리" allow="clipboard-read; clipboard-write"></iframe>
+<div id="fallback">앱 화면이 나오지 않으면 구글 로그인이 필요한 상태일 수 있습니다.
+  <a id="fallbackLink" href="#" target="_blank" rel="noopener">브라우저에서 열기</a></div>
+<script>
+  // ▼ 앱 주소. 나중에 정식 배포로 바꿀 때는 이 한 줄만 /exec 주소로 바꾸면 됩니다.
+  const APP_URL = 'https://script.google.com/macros/s/AKfycbwSieUIpQtyoj1O5JM72M2nECD0IMrxH3k61oYI9k8c/dev';
+  // ▼ true: 앱을 이 창 안에 띄움(구글 안내 띠 없음, 단 구글 로그인이 끊기면 "액세스 권한 필요"로 막힐 수 있음)
+  //   false: 구글 앱 주소로 바로 넘어감(안내 띠는 보이지만 로그인은 항상 정상)
+  const EMBED = false;
+
+  document.getElementById('fallbackLink').href = APP_URL;
+
+  const isInstalled = new URLSearchParams(location.search).get('app') === '1'
+    || window.matchMedia('(display-mode: standalone)').matches
+    || window.navigator.standalone === true;
+
+  if (isInstalled) document.body.classList.add('splash'); // 설치한 앱으로 열면 시작 화면만 보임
+  // ▼ 첫 화면(CI)을 보여 주는 시간. 1000 = 1초 (실제 로딩 화면은 앱 안에서 데이터를 다 불러올 때까지 보여줌)
+  const SPLASH_MS = 1000;
+  if (isInstalled && !EMBED) {
+    setTimeout(() => location.replace(APP_URL), SPLASH_MS);
+  } else if (isInstalled) {
+    // 설치한 앱으로 열면: 앱을 이 창 안에 띄움 (구글 안내 띠 없음, 브라우저 탭으로 빠지지 않음)
+    const frame = document.getElementById('appFrame');
+    let loaded = false;
+    frame.addEventListener('load', () => {
+      loaded = true;
+      frame.style.display = 'block';
+      document.getElementById('splash').style.display = 'none';
+    });
+    frame.src = APP_URL;
+    // 15초 안에 아무 화면도 안 뜨면 브라우저로 여는 길을 보여줌
+    setTimeout(() => { if (!loaded) document.getElementById('fallback').style.display = 'block'; }, 15000);
+  }
+
+  if ('serviceWorker' in navigator) {
+    try { navigator.serviceWorker.register('sw.js'); } catch (e) {}
+  }
+</script>
+</body>
+</html>
